@@ -9,11 +9,11 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 let renderer;
 try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});}catch{host.classList.add('no-webgl');host.innerHTML=`<svg class="skeleton-fallback" viewBox="0 0 240 520" aria-hidden="true"><g fill="none" stroke="#c5e1ed" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="120" cy="54" rx="29" ry="36"/><path d="M102 83 Q120 99 138 83 M120 94V268 M65 116Q120 94 175 116 M65 116L44 214 32 299 M175 116L196 214 208 299 M83 264Q120 242 157 264L145 303H95Z M97 305L91 397 85 486 65 501 M143 305L149 397 155 486 175 501"/><path d="M120 128Q50 106 69 151Q90 171 120 165Q150 171 171 151Q190 106 120 128 M120 157Q54 134 74 178Q93 195 120 190Q147 195 166 178Q186 134 120 157 M120 186Q64 166 81 204Q96 220 120 214Q144 220 159 204Q176 166 120 186 M120 215Q78 198 87 230Q103 244 120 238Q137 244 153 230Q162 198 120 215"/><path d="M26 302L22 332M34 302L32 339M42 302L42 333M198 302L198 333M206 302L208 339M214 302L218 332"/></g><g fill="#17384b"><ellipse cx="109" cy="53" rx="8" ry="10"/><ellipse cx="131" cy="53" rx="8" ry="10"/></g></svg>`;}
 if(renderer){
-renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<760?1.5:2));renderer.setClearColor(0,0);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.3;host.appendChild(renderer.domElement);
+renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<760?1.5:2));renderer.setClearColor(0,0);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;host.appendChild(renderer.domElement);
 const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(36,1,.1,100);camera.position.set(0,0,18);
-scene.add(new THREE.HemisphereLight(0xe7efff,0x171515,1.8));
+scene.add(new THREE.HemisphereLight(0xe7efff,0x171515,.85));
 function light(color,power,x,y,z){const l=new THREE.PointLight(color,power,50,1.3);l.position.set(x,y,z);scene.add(l)}
-light(0xfff1dd,125,-4,5,7);light(0x8bbde8,85,5,2,-4);light(0xffffff,45,2,-2,6);
+light(0xfff1dd,65,-4,5,7);light(0x8bbde8,55,5,2,-4);light(0xffffff,18,2,-2,6);
 const sculpture=new THREE.Group();scene.add(sculpture);
 const ivory=new THREE.MeshPhysicalMaterial({color:0xe8dfcc,roughness:.62,metalness:0,clearcoat:.08,clearcoatRoughness:.7,side:THREE.DoubleSide});
 const teal=new THREE.MeshPhysicalMaterial({color:0x909f9f,roughness:.8,metalness:0});
