@@ -30,7 +30,10 @@ const p=progress,mobile=innerWidth<760;const a=clamp(1-p*4.6),b=clamp(1-Math.abs
 film.style.setProperty('--intro',a);film.style.setProperty('--detail',b);film.style.setProperty('--rebuild',c);film.style.setProperty('--intro-y',`${-p*100}px`);film.style.setProperty('--progress',`${target*100}%`);
 if(!frozen)pose=p;const q=reduced.matches?0:pose;
 const finalCopy=document.querySelector(".film-rebuild");finalCopy.inert=c<.5;
-const explode=Math.sin(clamp((q-.21)/.62)*Math.PI);
+// Mobile: separate earlier over less scroll, hold for reading, then reassemble.
+const explode=mobile
+ ? (q<.28?Math.sin(clamp((q-.10)/.18)*Math.PI/2):q<.52?1:Math.cos(clamp((q-.52)/.31)*Math.PI/2))
+ : Math.sin(clamp((q-.21)/.62)*Math.PI);
 sculpture.rotation.set(.025,-.18+q*Math.PI*2,Math.sin(q*Math.PI*2)*.06);
 const scale=mobile? .76:1.0;sculpture.scale.setScalar(scale*(1+Math.sin(q*Math.PI)*.08));
 sculpture.position.x=mobile?0:(q<.65?-Math.sin(Math.min(q/.4,1)*Math.PI/2)*2.9:-2.9+Math.min((q-.65)/.25,1)*5.8);sculpture.position.y=mobile?-1.6:0;
