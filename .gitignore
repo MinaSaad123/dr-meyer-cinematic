@@ -45,3 +45,5 @@ yarn-error.log*
 .DS_Store
 
 /node_modules
+
+firebase-debug.log*
