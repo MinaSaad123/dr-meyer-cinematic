@@ -1,0 +1,4 @@
+import {env} from "cloudflare:workers";
+import {getChatGPTUser,chatGPTSignInPath} from "../chatgpt-auth";
+export const dynamic="force-dynamic";
+export default async function Admin(){const configured=(env as unknown as {ADMIN_EMAIL?:string}).ADMIN_EMAIL;const u=await getChatGPTUser();const allowed=!!configured&&u?.email.toLowerCase()===configured.trim().toLowerCase();return <main className="admin-page" dir="rtl"><a href="/">د. ماير أشرف</a><h1>إدارة التقييمات</h1>{!configured?<><p>إدارة التقييمات لم تُفعّل بعد.</p><p>سيتم تفعيل الحذف بعد ربط إيميل د. ماير بالحساب المصرّح له.</p></>:allowed?<><p>أهلًا د. ماير. يمكنك حذف التقييمات من قسم آراء الزوار.</p><a className="button" href="/#reviews">إدارة التقييمات</a></>:u?<p>هذا الحساب غير مصرح له بإدارة التقييمات.</p>:<a className="button" href={chatGPTSignInPath('/admin')} target="_top">تسجيل الدخول بحساب الإدارة</a>}<a className="outline" href="/">العودة للموقع</a></main>}
