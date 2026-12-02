@@ -36,7 +36,7 @@ const finalCopy=document.querySelector(".film-rebuild");finalCopy.inert=c<.5;
 // One downward scroll starts a complete, uninterrupted sequence.
 const smooth=v=>{v=clamp(v);return v*v*(3-2*v);};
 sculpture.rotation.set(0,-q*Math.PI*2,0);
-sculpture.scale.setScalar(mobile?.82:1);
+sculpture.scale.setScalar(mobile?.72:1);
 sculpture.position.set(mobile?0:(q<.65?-smooth(q/.4)*2.9:-2.9+smooth((q-.65)/.25)*5.8),mobile?-1.45:0,0);
 if(layers.length){
  const vascular=smooth((q-.45)/.4),muscle=.38*smooth((q-.12)/.32);
