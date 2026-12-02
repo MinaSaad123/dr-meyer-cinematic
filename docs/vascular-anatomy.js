@@ -42,11 +42,9 @@ export async function loadVascularAnatomy(boneMaterial,onLayer=()=>{}){
  root.scale.setScalar(scale);
  root.position.copy(center).multiplyScalar(-scale);
  addLayer(skeleton,0);
- // Paint the skeleton first; load the other anatomy only after the first frame.
- requestAnimationFrame(()=>{
-  Promise.allSettled(names.slice(1).map((_,index)=>readLayer(index+1))).then(results=>{
-   results.forEach((result,index)=>{if(result.status==='fulfilled')try{addLayer(result.value,index+1)}catch(error){console.error(error)}});
-  });
- });
- return {root,layers};
+ // Paint the skeleton immediately, then attach each remaining layer as soon as it loads.
+ const ready=new Promise((resolve,reject)=>requestAnimationFrame(()=>{
+  Promise.all(names.slice(1).map((_,index)=>readLayer(index+1).then(g=>addLayer(g,index+1)))).then(resolve,reject);
+ }));
+ return {root,layers,ready};
 }

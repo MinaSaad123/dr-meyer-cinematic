@@ -1,5 +1,5 @@
 import * as THREE from './three/three.module.js';
-import {loadVascularAnatomy} from './vascular-anatomy.js?v=meshopt1';
+import {loadVascularAnatomy} from './vascular-anatomy.js?v=synced1';
 const host=document.getElementById('motion-canvas');
 const film=document.querySelector('.scroll-film');
 if(host&&film){
@@ -21,7 +21,11 @@ function showFailure(){if(disposed||failed)return;failed=true;unlockScroll();sta
 const loadTimer=setTimeout(showFailure,16000);
 loadVascularAnatomy(ivory,()=>schedule()).then(model=>{
  if(disposed||failed){model.root.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});return;}
- clearTimeout(loadTimer);status.remove();skeleton=model.root;layers=model.layers;sculpture.add(skeleton);host.dataset.model='vascular-anatomy';modelReady=true;schedule();
+ skeleton=model.root;layers=model.layers;sculpture.add(skeleton);host.dataset.model='skeleton';status.textContent='جارٍ تجهيز العضلات والشرايين والأوردة…';schedule();
+ model.ready.then(()=>{
+  if(disposed||failed)return;
+  clearTimeout(loadTimer);status.remove();host.dataset.model='vascular-anatomy';modelReady=true;schedule();
+ }).catch(()=>{clearTimeout(loadTimer);showFailure()});
 }).catch(()=>{clearTimeout(loadTimer);showFailure()});
 const halo=new THREE.Group();scene.add(halo);
 for(let i=0;i<3;i++){const r=new THREE.Mesh(new THREE.TorusGeometry(3.8+i*.55,.008,5,160),new THREE.MeshBasicMaterial({color:0x477e93,transparent:true,opacity:.22}));r.rotation.set(.8+i*.3,.2+i*.4,.3);halo.add(r)}
@@ -42,7 +46,7 @@ function draw(t){frame=0;if(disposed)return;
 const frozen=reduced.matches||document.documentElement.dataset.motionPaused==='true';if(!frozen&&modelReady&&started){if(!startedAt)startedAt=t;progress=clamp((t-startedAt)/6000);}
 if(document.hidden||(!visible&&!locked))return;
 const p=progress,mobile=innerWidth<760;const a=clamp(1-p*4.6),b=clamp(1-Math.abs(p-.47)/.2),c=clamp((p-.68)/.16);
-film.style.setProperty('--intro',a);film.style.setProperty('--detail',b);film.style.setProperty('--rebuild',c);film.style.setProperty('--intro-y',`${-p*100}px`);host.dataset.animation=progress>=.999?'complete':started?'playing':'ready';host.dataset.progress=progress.toFixed(4);
+film.style.setProperty('--intro',a);film.style.setProperty('--detail',b);film.style.setProperty('--rebuild',c);film.style.setProperty('--intro-y',`${-p*100}px`);host.dataset.animation=progress>=.999?'complete':started?(modelReady?'playing':'loading'):'ready';host.dataset.progress=progress.toFixed(4);
 if(!frozen)pose=p;const q=reduced.matches?0:pose;
 const finalCopy=document.querySelector(".film-rebuild");finalCopy.inert=c<.5;
 // One downward scroll starts a complete, uninterrupted sequence.
@@ -51,7 +55,7 @@ sculpture.rotation.set(0,-q*Math.PI*2,0);
 sculpture.scale.setScalar(mobile?.72:1);
 sculpture.position.set(mobile?0:(q<.65?-smooth(q/.4)*2.9:-2.9+smooth((q-.65)/.25)*5.8),mobile?-1.45:0,0);
 if(layers.length){
- const vascular=smooth((q-.45)/.4),muscle=.38*smooth((q-.12)/.32);
+ const vascular=smooth((q-.45)/.4),muscle=.68*smooth((q-.12)/.32);
  layers.forEach((mesh,i)=>{const opacity=i===0?1:i===3?muscle:vascular;mesh.visible=opacity>.005;mesh.material.transparent=opacity<.999;mesh.material.opacity=opacity;mesh.material.depthWrite=opacity>.95;});
 }
 halo.rotation.y=q*2;halo.rotation.z=q*.6;
