@@ -3,7 +3,7 @@ import {loadVascularAnatomy} from './vascular-anatomy.js?v=fast1';
 const host=document.getElementById('motion-canvas');
 const film=document.querySelector('.scroll-film');
 if(host&&film){
-let disposed=false,frame=0,progress=0,visible=true,pose=0,modelReady=false,layers=[],started=false,startedAt=0;
+let disposed=false,frame=0,progress=0,visible=true,pose=0,modelReady=false,layers=[],started=false,startedAt=0,locked=false,touchY=0,previousOverflow='';
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 let renderer;
 try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});}catch{host.classList.add('no-webgl');host.textContent='المجسّم ثلاثي الأبعاد غير متاح على هذا الجهاز.';}
@@ -19,17 +19,25 @@ let skeleton=null;
 loadVascularAnatomy(ivory,()=>schedule()).then(model=>{
  if(disposed){model.root.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});return;}
  skeleton=model.root;layers=model.layers;sculpture.add(skeleton);host.dataset.model='vascular-anatomy';modelReady=true;schedule();
-}).catch(()=>{host.dataset.model='unavailable';host.textContent='تعذر تحميل المجسّم. حدّث الصفحة للمحاولة مرة أخرى.';});
+}).catch(()=>{unlockScroll();host.dataset.model='unavailable';host.textContent='تعذر تحميل المجسّم. حدّث الصفحة للمحاولة مرة أخرى.';});
 const halo=new THREE.Group();scene.add(halo);
 for(let i=0;i<3;i++){const r=new THREE.Mesh(new THREE.TorusGeometry(3.8+i*.55,.008,5,160),new THREE.MeshBasicMaterial({color:0x477e93,transparent:true,opacity:.22}));r.rotation.set(.8+i*.3,.2+i*.4,.3);halo.add(r)}
 const particles=new THREE.BufferGeometry();const coords=[];for(let i=0;i<130;i++){coords.push(Math.sin(i*127.1)*11,Math.cos(i*311.7)*8,Math.sin(i*74.7)*7-5)}particles.setAttribute('position',new THREE.Float32BufferAttribute(coords,3));scene.add(new THREE.Points(particles,new THREE.PointsMaterial({color:0x8dd9ff,size:.018,transparent:true,opacity:.5})));
 const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
-function schedule(){if(!disposed&&!frame&&visible&&!document.hidden)frame=requestAnimationFrame(draw)}
-function update(){const r=film.getBoundingClientRect();visible=r.bottom>0&&r.top<innerHeight;if(!started&&-r.top>16&&!reduced.matches)started=true;schedule();}
+function schedule(){if(!disposed&&!frame&&(visible||locked)&&!document.hidden)frame=requestAnimationFrame(draw)}
+function canStart(){const r=film.getBoundingClientRect();return !started&&r.bottom>0&&r.top<innerHeight&&!reduced.matches&&document.documentElement.dataset.motionPaused!=='true'}
+function start(){if(started||!canStart())return;started=true;locked=true;previousOverflow=document.documentElement.style.overflow;document.documentElement.style.overflow='hidden';schedule()}
+function unlockScroll(){if(!locked)return;locked=false;document.documentElement.style.overflow=previousOverflow}
+function onWheel(e){if(locked){e.preventDefault();return}if(e.deltaY>0&&canStart()){e.preventDefault();start()}}
+function onTouchStart(e){touchY=e.touches[0]?.clientY??0}
+function onTouchMove(e){if(locked){e.preventDefault();return}if(touchY-(e.touches[0]?.clientY??touchY)>12&&canStart()){e.preventDefault();start()}}
+function onKeyDown(e){if(locked&&['ArrowDown','ArrowUp','PageDown','PageUp',' ','End','Home'].includes(e.key)){e.preventDefault();return}if(['ArrowDown','PageDown',' ','End'].includes(e.key)&&canStart()){e.preventDefault();start()}}
+function onAnchorClick(e){if(locked&&e.target.closest('a[href^="#"]'))e.preventDefault()}
+function update(){const r=film.getBoundingClientRect();visible=r.bottom>0&&r.top<innerHeight;schedule();}
 function resize(){const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<760?1.35:1.75));renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();update();}
 function draw(t){frame=0;if(disposed)return;
 const frozen=reduced.matches||document.documentElement.dataset.motionPaused==='true';if(!frozen&&modelReady&&started){if(!startedAt)startedAt=t;progress=clamp((t-startedAt)/6000);}
-if(document.hidden||!visible)return;
+if(document.hidden||(!visible&&!locked))return;
 const p=progress,mobile=innerWidth<760;const a=clamp(1-p*4.6),b=clamp(1-Math.abs(p-.47)/.2),c=clamp((p-.68)/.16);
 film.style.setProperty('--intro',a);film.style.setProperty('--detail',b);film.style.setProperty('--rebuild',c);film.style.setProperty('--intro-y',`${-p*100}px`);host.dataset.animation=progress>=.999?'complete':started?'playing':'ready';host.dataset.progress=progress.toFixed(4);
 if(!frozen)pose=p;const q=reduced.matches?0:pose;
@@ -45,10 +53,11 @@ if(layers.length){
 }
 halo.rotation.y=q*2;halo.rotation.z=q*.6;
 camera.position.z=mobile?20:17;renderer.render(scene,camera);
+if(progress>=1)unlockScroll();
 if(!frozen&&modelReady&&started&&progress<1)schedule();
 }
 const io=new IntersectionObserver(es=>{visible=es[0].isIntersecting;schedule();});io.observe(film);
-addEventListener('resize',resize);addEventListener('scroll',update,{passive:true});addEventListener('visibilitychange',schedule);resize();schedule();
-addEventListener('meyer-dispose',()=>{disposed=true;cancelAnimationFrame(frame);removeEventListener('resize',resize);removeEventListener('scroll',update);io.disconnect();scene.traverse(o=>{o.geometry?.dispose();if(o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose())}});renderer.dispose();renderer.domElement.remove()},{once:true});
-}else{film.classList.add('static-film');}
+addEventListener('resize',resize);addEventListener('scroll',update,{passive:true});addEventListener('visibilitychange',schedule);addEventListener('wheel',onWheel,{passive:false});addEventListener('touchstart',onTouchStart,{passive:true});addEventListener('touchmove',onTouchMove,{passive:false});addEventListener('keydown',onKeyDown);document.addEventListener('click',onAnchorClick,true);resize();window.__meyerMotionReady=true;if(window.__meyerFirstScroll)start();schedule();
+addEventListener('meyer-dispose',()=>{unlockScroll();disposed=true;cancelAnimationFrame(frame);removeEventListener('resize',resize);removeEventListener('scroll',update);removeEventListener('visibilitychange',schedule);removeEventListener('wheel',onWheel);removeEventListener('touchstart',onTouchStart);removeEventListener('touchmove',onTouchMove);removeEventListener('keydown',onKeyDown);document.removeEventListener('click',onAnchorClick,true);io.disconnect();scene.traverse(o=>{o.geometry?.dispose();if(o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose())}});renderer.dispose();renderer.domElement.remove()},{once:true});
+}else{window.__meyerMotionReady=true;film.classList.add('static-film');}
 }

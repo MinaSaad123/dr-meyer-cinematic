@@ -1,3 +1,8 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>د. ماير أشرف | حرية الحركة</title>  <script type="module" crossorigin src="/dr-meyer-cinematic/assets/index-C4d62Kw4.js"></script>
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>د. ماير أشرف | حرية الحركة</title><script>
+window.__meyerMotionReady=false;window.__meyerFirstScroll=false;
+let firstTouchY=0;
+const holdFirstScroll=e=>{if(window.__meyerMotionReady||window.scrollY>innerHeight)return;let down=false;if(e.type==='wheel')down=e.deltaY>0;else if(e.type==='touchstart'){firstTouchY=e.touches[0]?.clientY||0;return}else if(e.type==='touchmove')down=firstTouchY-(e.touches[0]?.clientY||firstTouchY)>12;else down=['ArrowDown','PageDown',' ','End'].includes(e.key);if(down){e.preventDefault();window.__meyerFirstScroll=true}};
+addEventListener('wheel',holdFirstScroll,{passive:false});addEventListener('touchstart',holdFirstScroll,{passive:true});addEventListener('touchmove',holdFirstScroll,{passive:false});addEventListener('keydown',holdFirstScroll);setTimeout(()=>{window.__meyerMotionReady=true},10000);
+</script>  <script type="module" crossorigin src="/dr-meyer-cinematic/assets/index-D3IeDsKx.js"></script>
   <link rel="stylesheet" crossorigin href="/dr-meyer-cinematic/assets/index-BjMkzCQL.css">
 </head><body><div id="root"></div></body></html>
