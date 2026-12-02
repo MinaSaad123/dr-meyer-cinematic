@@ -1,33 +1,52 @@
 import * as THREE from './three/three.module.js';
 import {GLTFLoader} from './three/GLTFLoader.js';
-import {DRACOLoader} from './three/DRACOLoader.js';
-import {mergeGeometries} from './three/BufferGeometryUtils.js';
+import {MeshoptDecoder} from './three/meshopt_decoder.mjs';
 // Z-Anatomy / BodyParts3D. See models/VASCULAR-ATTRIBUTION.md.
+const names=['aligned-skeleton','arteries','veins','muscles'];
+const base=new URL('./models/',import.meta.url);
+
 export async function loadVascularAnatomy(boneMaterial,onLayer=()=>{}){
- const draco=new DRACOLoader().setDecoderPath(new URL('./draco/',import.meta.url).href);
- const loader=new GLTFLoader().setDRACOLoader(draco);
- const files=['aligned-skeleton','arteries','veins','muscles'];
- const requests=files.map(n=>loader.loadAsync(new URL(`./models/${n}.glb`,import.meta.url).href));
- const skeleton=await requests[0].catch(error=>{Promise.allSettled(requests.slice(1)).then(()=>draco.dispose());throw error});
- skeleton.scene.updateMatrixWorld(true);
- const box=new THREE.Box3().setFromObject(skeleton.scene),center=box.getCenter(new THREE.Vector3());
- const scale=8/box.getSize(new THREE.Vector3()).y;
- const transform=new THREE.Matrix4().makeScale(scale,scale,scale).multiply(new THREE.Matrix4().makeTranslation(-center.x,-center.y,-center.z));
- const materials=[boneMaterial,new THREE.MeshStandardMaterial({color:0xde3345,roughness:.36}),new THREE.MeshStandardMaterial({color:0x246bd9,roughness:.38}),new THREE.MeshStandardMaterial({color:0x98493f,roughness:.65,transparent:true,depthWrite:false,side:THREE.FrontSide})];
+ const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
  const root=new THREE.Group(),layers=[];
- function addLayer(g,i){
-  g.scene.updateMatrixWorld(true);
-  const geometries=[];
-  g.scene.traverse(o=>{if(!o.isMesh)return;const geo=o.geometry;geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(transform,o.matrixWorld));for(const key of Object.keys(geo.attributes))if(!['position','normal'].includes(key))geo.deleteAttribute(key);if(!geo.attributes.normal)geo.computeVertexNormals();geometries.push(geo);(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose());});
-  const geometry=mergeGeometries(geometries);geometries.forEach(g=>g.dispose());
-  if(!geometry)throw new Error(`Unable to merge ${files[i]} geometry`);
-  const mesh=new THREE.Mesh(geometry,materials[i]);mesh.name=files[i];root.add(mesh);layers[i]=mesh;
-  onLayer(i,mesh);
+ const materials=[boneMaterial,new THREE.MeshStandardMaterial({color:0xde3345,roughness:.36}),new THREE.MeshStandardMaterial({color:0x246bd9,roughness:.38}),new THREE.MeshStandardMaterial({color:0x98493f,roughness:.65,transparent:true,depthWrite:false,side:THREE.FrontSide})];
+
+ async function readLayer(i){
+  const url=new URL(`${names[i]}-fast.glb`,base);
+  let error;
+  for(let attempt=0;attempt<2;attempt++){
+   const controller=new AbortController();
+   const timer=setTimeout(()=>controller.abort(),9000);
+   try{
+    const response=await fetch(url,{signal:controller.signal,cache:attempt?'reload':'force-cache'});
+    if(!response.ok)throw new Error(`Model request failed: ${response.status}`);
+    const bytes=await response.arrayBuffer();
+    clearTimeout(timer);
+    return await loader.parseAsync(bytes,base.href);
+   }catch(e){error=e;clearTimeout(timer)}
+  }
+  throw error;
  }
+
+ function addLayer(g,i){
+  let mesh=null;
+  g.scene.traverse(o=>{if(o.isMesh){mesh=o;o.material?.dispose();o.material=materials[i]}});
+  if(!mesh)throw new Error(`No geometry in ${names[i]}`);
+  root.add(g.scene);layers[i]=mesh;onLayer(i,mesh);
+ }
+
+ const skeleton=await readLayer(0);
+ skeleton.scene.updateMatrixWorld(true);
+ const box=new THREE.Box3().setFromObject(skeleton.scene);
+ const center=box.getCenter(new THREE.Vector3());
+ const scale=8/box.getSize(new THREE.Vector3()).y;
+ root.scale.setScalar(scale);
+ root.position.copy(center).multiplyScalar(-scale);
  addLayer(skeleton,0);
- Promise.allSettled(requests.slice(1)).then(results=>{
-  results.forEach((result,i)=>{if(result.status==='fulfilled')try{addLayer(result.value,i+1)}catch(error){console.error(error)}});
-  draco.dispose();
+ // Paint the skeleton first; load the other anatomy only after the first frame.
+ requestAnimationFrame(()=>{
+  Promise.allSettled(names.slice(1).map((_,index)=>readLayer(index+1))).then(results=>{
+   results.forEach((result,index)=>{if(result.status==='fulfilled')try{addLayer(result.value,index+1)}catch(error){console.error(error)}});
+  });
  });
  return {root,layers};
 }

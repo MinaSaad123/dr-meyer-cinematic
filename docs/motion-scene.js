@@ -1,9 +1,9 @@
 import * as THREE from './three/three.module.js';
-import {loadVascularAnatomy} from './vascular-anatomy.js?v=fast1';
+import {loadVascularAnatomy} from './vascular-anatomy.js?v=meshopt1';
 const host=document.getElementById('motion-canvas');
 const film=document.querySelector('.scroll-film');
 if(host&&film){
-let disposed=false,frame=0,progress=0,visible=true,pose=0,modelReady=false,layers=[],started=false,startedAt=0,locked=false,touchY=0,previousOverflow='';
+let disposed=false,failed=false,frame=0,progress=0,visible=true,pose=0,modelReady=false,layers=[],started=false,startedAt=0,locked=false,touchY=0,previousOverflow='';
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 let renderer;
 try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});}catch{host.classList.add('no-webgl');host.textContent='المجسّم ثلاثي الأبعاد غير متاح على هذا الجهاز.';}
@@ -16,15 +16,18 @@ light(0xfff1dd,65,-4,5,7);light(0x8bbde8,55,5,2,-4);light(0xffffff,18,2,-2,6);
 const sculpture=new THREE.Group();scene.add(sculpture);
 const ivory=new THREE.MeshStandardMaterial({color:0xe8dfcc,roughness:.62,metalness:0,side:THREE.DoubleSide});
 let skeleton=null;
+const status=document.createElement('div');status.className='model-loading';status.setAttribute('role','status');status.textContent='جارٍ تجهيز المجسّم التشريحي…';host.after(status);
+function showFailure(){if(disposed||failed)return;failed=true;unlockScroll();started=true;cancelAnimationFrame(frame);frame=0;host.dataset.model='unavailable';host.dataset.animation='unavailable';status.textContent='تعذر تحميل المجسّم الآن. ';const retry=document.createElement('button');retry.type='button';retry.textContent='إعادة المحاولة';retry.addEventListener('click',()=>location.reload());status.appendChild(retry)}
+const loadTimer=setTimeout(showFailure,16000);
 loadVascularAnatomy(ivory,()=>schedule()).then(model=>{
- if(disposed){model.root.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});return;}
- skeleton=model.root;layers=model.layers;sculpture.add(skeleton);host.dataset.model='vascular-anatomy';modelReady=true;schedule();
-}).catch(()=>{unlockScroll();host.dataset.model='unavailable';host.textContent='تعذر تحميل المجسّم. حدّث الصفحة للمحاولة مرة أخرى.';});
+ if(disposed||failed){model.root.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});return;}
+ clearTimeout(loadTimer);status.remove();skeleton=model.root;layers=model.layers;sculpture.add(skeleton);host.dataset.model='vascular-anatomy';modelReady=true;schedule();
+}).catch(()=>{clearTimeout(loadTimer);showFailure()});
 const halo=new THREE.Group();scene.add(halo);
 for(let i=0;i<3;i++){const r=new THREE.Mesh(new THREE.TorusGeometry(3.8+i*.55,.008,5,160),new THREE.MeshBasicMaterial({color:0x477e93,transparent:true,opacity:.22}));r.rotation.set(.8+i*.3,.2+i*.4,.3);halo.add(r)}
 const particles=new THREE.BufferGeometry();const coords=[];for(let i=0;i<130;i++){coords.push(Math.sin(i*127.1)*11,Math.cos(i*311.7)*8,Math.sin(i*74.7)*7-5)}particles.setAttribute('position',new THREE.Float32BufferAttribute(coords,3));scene.add(new THREE.Points(particles,new THREE.PointsMaterial({color:0x8dd9ff,size:.018,transparent:true,opacity:.5})));
 const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
-function schedule(){if(!disposed&&!frame&&(visible||locked)&&!document.hidden)frame=requestAnimationFrame(draw)}
+function schedule(){if(!disposed&&!failed&&!frame&&(visible||locked)&&!document.hidden)frame=requestAnimationFrame(draw)}
 function canStart(){const r=film.getBoundingClientRect();return !started&&r.bottom>0&&r.top<innerHeight&&!reduced.matches&&document.documentElement.dataset.motionPaused!=='true'}
 function start(){if(started||!canStart())return;started=true;locked=true;previousOverflow=document.documentElement.style.overflow;document.documentElement.style.overflow='hidden';schedule()}
 function unlockScroll(){if(!locked)return;locked=false;document.documentElement.style.overflow=previousOverflow}
@@ -58,6 +61,6 @@ if(!frozen&&modelReady&&started&&progress<1)schedule();
 }
 const io=new IntersectionObserver(es=>{visible=es[0].isIntersecting;schedule();});io.observe(film);
 addEventListener('resize',resize);addEventListener('scroll',update,{passive:true});addEventListener('visibilitychange',schedule);addEventListener('wheel',onWheel,{passive:false});addEventListener('touchstart',onTouchStart,{passive:true});addEventListener('touchmove',onTouchMove,{passive:false});addEventListener('keydown',onKeyDown);document.addEventListener('click',onAnchorClick,true);resize();window.__meyerMotionReady=true;if(window.__meyerFirstScroll)start();schedule();
-addEventListener('meyer-dispose',()=>{unlockScroll();disposed=true;cancelAnimationFrame(frame);removeEventListener('resize',resize);removeEventListener('scroll',update);removeEventListener('visibilitychange',schedule);removeEventListener('wheel',onWheel);removeEventListener('touchstart',onTouchStart);removeEventListener('touchmove',onTouchMove);removeEventListener('keydown',onKeyDown);document.removeEventListener('click',onAnchorClick,true);io.disconnect();scene.traverse(o=>{o.geometry?.dispose();if(o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose())}});renderer.dispose();renderer.domElement.remove()},{once:true});
+addEventListener('meyer-dispose',()=>{clearTimeout(loadTimer);status.remove();unlockScroll();disposed=true;cancelAnimationFrame(frame);removeEventListener('resize',resize);removeEventListener('scroll',update);removeEventListener('visibilitychange',schedule);removeEventListener('wheel',onWheel);removeEventListener('touchstart',onTouchStart);removeEventListener('touchmove',onTouchMove);removeEventListener('keydown',onKeyDown);document.removeEventListener('click',onAnchorClick,true);io.disconnect();scene.traverse(o=>{o.geometry?.dispose();if(o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose())}});renderer.dispose();renderer.domElement.remove()},{once:true});
 }else{window.__meyerMotionReady=true;film.classList.add('static-film');}
 }
